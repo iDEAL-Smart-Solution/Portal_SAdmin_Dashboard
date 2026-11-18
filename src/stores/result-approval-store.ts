@@ -17,6 +17,11 @@ interface ResultApprovalState {
 }
 
 interface ResultApprovalStore extends ResultApprovalState {
+  loadApprovalSubmissions: () => Promise<any[]>;
+  loadApprovalDetails: (subjectId: string, term: number, session?: string) => Promise<any[]>;
+  approveResults: (payload: { subjectId: string; term: number; session?: string }) => Promise<void>;
+  unlockResults: (payload: { scope: 'result' | 'subject' | 'class' | 'term'; term: number; session?: string; resultId?: string; subjectId: string; classId: string }) => Promise<string>;
+  rejectResult: (resultId: string, reason: string) => Promise<void>;
   fetchSubmissions: () => Promise<void>;
   fetchSubmissionDetail: (subjectId: string, term: number, session: string) => Promise<SubmissionDetailDto | null>;
   approveEntireSubmission: (payload: ApproveSubmissionRequest) => Promise<boolean>;
@@ -32,6 +37,23 @@ export const useResultApprovalStore = create<ResultApprovalStore>((set, get) => 
   isDetailLoading: false,
   isActionLoading: false,
   error: null,
+
+  loadApprovalSubmissions: async () => {
+    const response = await axiosInstance.get('/result-approval/pending-submissions', { params: { includeApproved: true } });
+    const data = response.data?.data ?? response.data;
+    return Array.isArray(data) ? data : [];
+  },
+  loadApprovalDetails: async (subjectId, term, session) => {
+    const response = await axiosInstance.get(`/result-approval/submissions/${subjectId}/${term}`, { params: { session } });
+    const data = response.data?.data ?? response.data;
+    return Array.isArray(data?.items) ? data.items : Array.isArray(data?.results) ? data.results : Array.isArray(data) ? data : [];
+  },
+  approveResults: async (payload) => { await axiosInstance.post('/result-approval/approve', payload); },
+  unlockResults: async (payload) => {
+    const { data } = await axiosInstance.post('/result-approval/unlock', payload);
+    return data.message;
+  },
+  rejectResult: async (resultId, reason) => { await axiosInstance.post(`/result-approval/${resultId}/reject`, { reason }); },
 
   fetchSubmissions: async () => {
     set({ isLoading: true, error: null });

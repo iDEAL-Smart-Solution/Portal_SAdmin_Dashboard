@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react';
-import axiosInstance from '../../lib/axios';
+import { useResultApprovalStore } from '../../stores/result-approval-store';
 import { showError, showSuccess } from '../../lib/notifications';
 
 interface PendingSubmission {
@@ -7,6 +7,7 @@ interface PendingSubmission {
   subjectName: string;
   subjectCode: string;
   className?: string;
+  classId: string;
   term: number;
   session?: string;
   totalStudents?: number;
@@ -86,6 +87,7 @@ interface ResultApprovalProps {
 }
 
 const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
+  const { loadApprovalSubmissions, loadApprovalDetails, approveResults, unlockResults: unlockResultsInStore, rejectResult: rejectResultInStore } = useResultApprovalStore();
   const [pendingSubmissions, setPendingSubmissions] = useState<PendingSubmission[]>([]);
   const [selectedSubmission, setSelectedSubmission] = useState<PendingSubmission | null>(null);
   const [submissionRows, setSubmissionRows] = useState<SubmissionDetailRow[]>([]);
@@ -102,8 +104,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
   const loadPendingSubmissions = async () => {
     try {
       setIsRefreshing(true);
-      const response = await axiosInstance.get('/result-approval/pending-submissions');
-      const submissions = Array.isArray(response.data) ? response.data : [];
+      const submissions = await loadApprovalSubmissions();
       setPendingSubmissions(submissions);
 
       if (submissions.length === 0) {
@@ -119,7 +120,8 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
           item.session === selectedSubmission.session
       );
 
-      const chosen = shouldKeepSelection ? selectedSubmission : submissions[0];
+      const chosen = shouldKeepSelection ? submissions.find((item: PendingSubmission) =>
+        item.subjectId === selectedSubmission?.subjectId && item.term === selectedSubmission?.term && item.session === selectedSubmission?.session) : submissions[0];
       setSelectedSubmission(chosen);
       await loadSubmissionDetail(chosen);
     } catch (error: any) {
@@ -135,17 +137,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
     setSelectedSubmission(submission);
     try {
       setIsLoading(true);
-      const response = await axiosInstance.get(`/result-approval/submissions/${submission.subjectId}/${submission.term}`, {
-        params: { session: submission.session },
-      });
-
-      const rawRows = Array.isArray(response.data?.items)
-        ? response.data.items
-        : Array.isArray(response.data?.results)
-          ? response.data.results
-          : Array.isArray(response.data)
-            ? response.data
-            : [];
+      const rawRows = await loadApprovalDetails(submission.subjectId, submission.term, submission.session);
 
       setSubmissionRows(normalizeSubmissionRows(rawRows));
     } catch (error: any) {
@@ -162,7 +154,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
 
   const approveSubmission = async (submission: PendingSubmission) => {
     try {
-      await axiosInstance.post('/result-approval/approve', {
+      await approveResults({
         subjectId: submission.subjectId,
         term: submission.term,
         session: submission.session,
@@ -171,6 +163,24 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
       await loadPendingSubmissions();
     } catch (error: any) {
       showError(error?.response?.data?.message || 'Unable to approve this result batch.');
+    }
+  };
+
+  const unlockResults = async (scope: 'result' | 'subject' | 'class' | 'term', row?: SubmissionDetailRow) => {
+    if (!selectedSubmission) return;
+    const label = scope === 'result' ? `${row?.studentName}'s ${selectedSubmission.subjectName} result`
+      : scope === 'subject' ? `${selectedSubmission.subjectName} results in ${selectedSubmission.className}`
+      : scope === 'class' ? `all results in ${selectedSubmission.className}` : 'all results in the school';
+    if (!window.confirm(`Unlock ${label} for term ${selectedSubmission.term}, ${selectedSubmission.session}? Approved results will be unavailable on report cards until approved again.`)) return;
+    try {
+      const message = await unlockResultsInStore({
+        scope, term: selectedSubmission.term, session: selectedSubmission.session,
+        resultId: row?.resultId ?? row?.id, subjectId: selectedSubmission.subjectId, classId: selectedSubmission.classId,
+      });
+      showSuccess(message);
+      await loadPendingSubmissions();
+    } catch (error: any) {
+      showError(error?.response?.data?.message || 'Unable to unlock results.');
     }
   };
 
@@ -192,9 +202,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
     try {
       setIsRejecting(true);
       const resultId = rejectTarget.resultId ?? rejectTarget.id;
-      await axiosInstance.post(`/result-approval/${resultId}/reject`, {
-        reason,
-      });
+      await rejectResultInStore(resultId, reason);
       showSuccess('Result rejected successfully.');
       setIsRejectModalOpen(false);
       setRejectTarget(null);
@@ -246,7 +254,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
               </button>
             )}
             <h1 className="text-3xl font-bold text-gray-900">Result Approvals</h1>
-            <p className="text-gray-600 mt-1">Review and approve subject result submissions before publishing</p>
+            <p className="text-gray-600 mt-1">Review submissions, approve results, or unlock approved results for editing.</p>
           </div>
 
           <button
@@ -260,8 +268,8 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
-            <p className="text-sm text-gray-500">Pending</p>
-            <p className="text-3xl font-bold text-orange-600 mt-2">{pendingSubmissions.length}</p>
+            <p className="text-sm text-gray-500">Pending submissions</p>
+            <p className="text-3xl font-bold text-orange-600 mt-2">{pendingSubmissions.filter(item => (item.pendingCount ?? 0) > 0).length}</p>
           </div>
           <div className="bg-white rounded-xl border border-gray-200 p-4 shadow-sm">
             <p className="text-sm text-gray-500">Selected batch</p>
@@ -317,7 +325,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[420px_minmax(0,1fr)] 2xl:grid-cols-[460px_minmax(0,1fr)]">
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <div className="p-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-900">Pending submissions</h2>
+              <h2 className="text-lg font-semibold text-gray-900">Result submissions</h2>
             </div>
             <div className="divide-y divide-gray-200">
               {filteredSubmissions.length === 0 ? (
@@ -333,7 +341,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
 
                   const hasRejected = (submission.rejectedCount ?? 0) > 0;
                   const hasPending = (submission.pendingCount ?? 0) > 0;
-                  const statusLabel = hasRejected && hasPending ? 'Mixed' : hasRejected ? 'Rejected' : 'Pending';
+                  const statusLabel = !hasPending && !hasRejected ? 'Approved' : hasRejected && hasPending ? 'Mixed' : hasRejected ? 'Rejected' : 'Pending';
                   const statusClass = hasRejected && hasPending
                     ? 'bg-orange-100 text-orange-700 border-orange-200'
                     : hasRejected
@@ -405,7 +413,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
                 </p>
               </div>
 
-              {selectedSubmission && (
+              {selectedSubmission && (selectedSubmission.pendingCount ?? 0) > 0 && (
                 <button
                   type="button"
                   onClick={() => approveSubmission(selectedSubmission)}
@@ -415,6 +423,14 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
                 </button>
               )}
             </div>
+
+            {selectedSubmission && (
+              <div className="flex flex-wrap gap-2 border-b border-gray-200 p-4">
+                <button type="button" onClick={() => unlockResults('subject')} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Unlock subject</button>
+                <button type="button" onClick={() => unlockResults('class')} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Unlock class</button>
+                <button type="button" onClick={() => unlockResults('term')} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Unlock whole term</button>
+              </div>
+            )}
 
             {isLoading ? (
               <div className="p-12 text-center text-gray-500">Loading submission details...</div>
@@ -463,7 +479,9 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          {isRejectedStatus(row.status) ? (
+                          {getStatusLabel(row.status) === 'Approved' ? (
+                            <button type="button" onClick={() => unlockResults('result', row)} className="rounded-md border px-3 py-1.5 hover:bg-gray-50">Unlock</button>
+                          ) : isRejectedStatus(row.status) ? (
                             <span className="text-xs font-medium text-red-700">Already rejected</span>
                           ) : (
                             <button

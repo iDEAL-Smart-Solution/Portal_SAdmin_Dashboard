@@ -35,6 +35,11 @@ const Layout: React.FC<LayoutProps> = ({
       desc: "Manage student records and academic information",
       icon: <GraduationCap className="h-6 w-6 text-primary-500" />,
     },
+    'parent-links': {
+      title: "Parent Verification",
+      desc: "Verify parent accounts and link students",
+      icon: <Users className="h-6 w-6 text-primary-500" />,
+    },
     academic: {
       title: "Academic Data Management",
       desc: "Manage academic sessions, data, and configuration",

@@ -24,6 +24,7 @@ import RemarkTemplateManagement from './pages/remark-templates/RemarkTemplateMan
 import { Toaster } from 'sonner'
 import { ThemeBootstrap } from './components/ThemeBootstrap.tsx'
 import { FileBaseUrl } from './lib/axios'
+import ParentStudentLinkManagement from './pages/parent-links/ParentStudentLinkManagement'
 
 const isSchoolAdminRole = (role?: string) => role?.trim().toLowerCase() === 'admin'
 
@@ -77,6 +78,7 @@ function AppContent() {
             <Route path="/academic" element={<AcademicDataManagement onBack={() => {}} />} />
             <Route path="/staff" element={<StaffManagement onBack={() => {}} />} />
             <Route path="/student" element={<StudentManagement onBack={() => {}} />} />
+            <Route path="/parent-links" element={<ParentStudentLinkManagement />} />
             <Route path="/class" element={<ClassManagement onBack={() => {}} />} />
             <Route path="/subject" element={<SubjectManagement onBack={() => {}} />} />
             <Route path="/result" element={<ResultManagement />} />

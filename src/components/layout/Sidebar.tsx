@@ -97,6 +97,17 @@ const Sidebar: React.FC<SidebarProps> = ({ onModuleChange }) => {
       disabled: false
     },
     {
+      id: 'parent-links',
+      name: 'Parent Verification',
+      icon: (
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2m12-13a4 4 0 11-8 0 4 4 0 018 0zm2 4l2 2 4-4" />
+        </svg>
+      ),
+      description: 'Verify parent accounts and link students',
+      disabled: false
+    },
+    {
       id: 'class',
       name: 'Manage Classes',
       icon: (
