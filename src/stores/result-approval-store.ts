@@ -21,6 +21,7 @@ interface ResultApprovalStore extends ResultApprovalState {
   loadApprovalDetails: (subjectId: string, term: number, session?: string) => Promise<any[]>;
   approveResults: (payload: { subjectId: string; term: number; session?: string }) => Promise<void>;
   unlockResults: (payload: { scope: 'result' | 'subject' | 'class' | 'term'; term: number; session?: string; resultId?: string; subjectId: string; classId: string }) => Promise<string>;
+  deleteResults: (payload: { scope: 'result' | 'group' | 'subject' | 'term'; term: number; session?: string; subjectId: string; resultIds?: string[] }) => Promise<string>;
   rejectResult: (resultId: string, reason: string) => Promise<void>;
   fetchSubmissions: () => Promise<void>;
   fetchSubmissionDetail: (subjectId: string, term: number, session: string) => Promise<SubmissionDetailDto | null>;
@@ -51,6 +52,10 @@ export const useResultApprovalStore = create<ResultApprovalStore>((set, get) => 
   approveResults: async (payload) => { await axiosInstance.post('/result-approval/approve', payload); },
   unlockResults: async (payload) => {
     const { data } = await axiosInstance.post('/result-approval/unlock', payload);
+    return data.message;
+  },
+  deleteResults: async (payload) => {
+    const { data } = await axiosInstance.post('/result-approval/delete-results', payload);
     return data.message;
   },
   rejectResult: async (resultId, reason) => { await axiosInstance.post(`/result-approval/${resultId}/reject`, { reason }); },

@@ -77,8 +77,9 @@ axiosInstance.interceptors.response.use(
     return response;
   },
   (error) => {
-    if (error.response?.status === 401 || error.response?.status === 403) {
-      // Clear session data on unauthorized/forbidden responses
+    if (error.response?.status === 401) {
+      // Clear the session only when authentication has failed. A 403 means the
+      // user is signed in but lacks permission for this particular action.
       sessionStorage.removeItem('token');
       sessionStorage.removeItem('user');
       sessionStorage.removeItem('SchoolId');

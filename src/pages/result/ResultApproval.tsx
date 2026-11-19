@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react';
 import { useResultApprovalStore } from '../../stores/result-approval-store';
 import { showError, showSuccess } from '../../lib/notifications';
+import Modal from '../../components/ui/modal';
 
 interface PendingSubmission {
   subjectId: string;
@@ -11,6 +12,7 @@ interface PendingSubmission {
   term: number;
   session?: string;
   totalStudents?: number;
+  totalResults?: number;
   status?: string;
   pendingCount?: number;
   rejectedCount?: number;
@@ -87,7 +89,7 @@ interface ResultApprovalProps {
 }
 
 const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
-  const { loadApprovalSubmissions, loadApprovalDetails, approveResults, unlockResults: unlockResultsInStore, rejectResult: rejectResultInStore } = useResultApprovalStore();
+  const { loadApprovalSubmissions, loadApprovalDetails, approveResults, unlockResults: unlockResultsInStore, deleteResults: deleteResultsInStore, rejectResult: rejectResultInStore } = useResultApprovalStore();
   const [pendingSubmissions, setPendingSubmissions] = useState<PendingSubmission[]>([]);
   const [selectedSubmission, setSelectedSubmission] = useState<PendingSubmission | null>(null);
   const [submissionRows, setSubmissionRows] = useState<SubmissionDetailRow[]>([]);
@@ -97,6 +99,11 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
   const [rejectTarget, setRejectTarget] = useState<SubmissionDetailRow | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [isRejecting, setIsRejecting] = useState(false);
+  const [unlockTarget, setUnlockTarget] = useState<{ scope: 'result' | 'subject' | 'class' | 'term'; submission: PendingSubmission; row?: SubmissionDetailRow; label: string } | null>(null);
+  const [isUnlocking, setIsUnlocking] = useState(false);
+  const [selectedResultIds, setSelectedResultIds] = useState<string[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<{ scope: 'result' | 'group' | 'subject' | 'term'; submission: PendingSubmission; ids: string[]; label: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [termFilter, setTermFilter] = useState('all');
   const [sessionFilter, setSessionFilter] = useState('all');
@@ -135,6 +142,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
     if (!submission) return;
 
     setSelectedSubmission(submission);
+    setSelectedResultIds([]);
     try {
       setIsLoading(true);
       const rawRows = await loadApprovalDetails(submission.subjectId, submission.term, submission.session);
@@ -166,21 +174,34 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
     }
   };
 
-  const unlockResults = async (scope: 'result' | 'subject' | 'class' | 'term', row?: SubmissionDetailRow) => {
+  const unlockResults = (scope: 'result' | 'subject' | 'class' | 'term', row?: SubmissionDetailRow) => {
     if (!selectedSubmission) return;
     const label = scope === 'result' ? `${row?.studentName}'s ${selectedSubmission.subjectName} result`
       : scope === 'subject' ? `${selectedSubmission.subjectName} results in ${selectedSubmission.className}`
       : scope === 'class' ? `all results in ${selectedSubmission.className}` : 'all results in the school';
-    if (!window.confirm(`Unlock ${label} for term ${selectedSubmission.term}, ${selectedSubmission.session}? Approved results will be unavailable on report cards until approved again.`)) return;
+    setUnlockTarget({ scope, submission: selectedSubmission, row, label });
+  };
+
+  const closeUnlockModal = React.useCallback(() => {
+    if (!isUnlocking) setUnlockTarget(null);
+  }, [isUnlocking]);
+
+  const confirmUnlock = async () => {
+    if (!unlockTarget || isUnlocking) return;
+    const { scope, submission, row } = unlockTarget;
     try {
+      setIsUnlocking(true);
       const message = await unlockResultsInStore({
-        scope, term: selectedSubmission.term, session: selectedSubmission.session,
-        resultId: row?.resultId ?? row?.id, subjectId: selectedSubmission.subjectId, classId: selectedSubmission.classId,
+        scope, term: submission.term, session: submission.session,
+        resultId: row?.resultId ?? row?.id, subjectId: submission.subjectId, classId: submission.classId,
       });
+      setUnlockTarget(null);
       showSuccess(message);
       await loadPendingSubmissions();
     } catch (error: any) {
       showError(error?.response?.data?.message || 'Unable to unlock results.');
+    } finally {
+      setIsUnlocking(false);
     }
   };
 
@@ -188,6 +209,37 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
     setRejectTarget(row);
     setRejectionReason('');
     setIsRejectModalOpen(true);
+  };
+
+  const requestDelete = (scope: 'result' | 'group' | 'subject' | 'term', row?: SubmissionDetailRow) => {
+    if (!selectedSubmission) return;
+    const ids = scope === 'result' && row ? [row.resultId ?? row.id] : scope === 'group' ? selectedResultIds : [];
+    if ((scope === 'result' || scope === 'group') && ids.length === 0) return;
+    const label = scope === 'result' ? `${row?.studentName}'s ${selectedSubmission.subjectName} result`
+      : scope === 'group' ? `${ids.length} selected student result(s) in ${selectedSubmission.subjectName}`
+      : scope === 'subject' ? `all ${selectedSubmission.subjectName} results in ${selectedSubmission.className}` : 'all results in the school';
+    setDeleteTarget({ scope, submission: selectedSubmission, ids, label });
+  };
+
+  const closeDeleteModal = React.useCallback(() => {
+    if (!isDeleting) setDeleteTarget(null);
+  }, [isDeleting]);
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    const { scope, submission, ids } = deleteTarget;
+    try {
+      setIsDeleting(true);
+      const message = await deleteResultsInStore({ scope, term: submission.term, session: submission.session, subjectId: submission.subjectId, resultIds: ids });
+      setDeleteTarget(null);
+      setSelectedResultIds([]);
+      showSuccess(message);
+      await loadPendingSubmissions();
+    } catch (error: any) {
+      showError(error?.response?.data?.message || 'Unable to delete results.');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const submitRejection = async () => {
@@ -237,7 +289,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
     });
   }, [pendingSubmissions, searchTerm, termFilter, sessionFilter]);
 
-  const selectedTotal = selectedSubmission?.totalStudents ?? submissionRows.length;
+  const selectedTotal = selectedSubmission?.totalResults ?? selectedSubmission?.totalStudents ?? submissionRows.length;
 
   return (
     <div className="min-h-screen w-full bg-gray-50">
@@ -322,12 +374,12 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[420px_minmax(0,1fr)] 2xl:grid-cols-[460px_minmax(0,1fr)]">
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(280px,420px)_minmax(0,1fr)] 2xl:grid-cols-[460px_minmax(0,1fr)]">
+          <div className="min-w-0 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
             <div className="p-4 border-b border-gray-200">
               <h2 className="text-lg font-semibold text-gray-900">Result submissions</h2>
             </div>
-            <div className="divide-y divide-gray-200">
+            <div className="max-h-[40vh] overflow-y-auto overscroll-contain divide-y divide-gray-200 xl:max-h-[65vh]" tabIndex={0} role="region" aria-label="Result submissions list">
               {filteredSubmissions.length === 0 ? (
                 <div className="p-8 text-center text-gray-500">
                   No matching submissions found.
@@ -382,7 +434,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
                         </div>
                         <div className="flex justify-between mt-1">
                           <span>Students</span>
-                          <span>{submission.totalStudents ?? 0}</span>
+                          <span>{submission.totalResults ?? submission.totalStudents ?? 0}</span>
                         </div>
                         <div className="flex justify-between mt-1">
                           <span>Pending</span>
@@ -402,8 +454,8 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
             </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-            <div className="border-b border-gray-200 p-4 flex items-center justify-between gap-4">
+          <div className="min-w-0 bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="border-b border-gray-200 p-4 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">
                   {selectedSubmission ? `${selectedSubmission.subjectName} results` : 'Submission preview'}
@@ -429,6 +481,9 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
                 <button type="button" onClick={() => unlockResults('subject')} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Unlock subject</button>
                 <button type="button" onClick={() => unlockResults('class')} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Unlock class</button>
                 <button type="button" onClick={() => unlockResults('term')} className="rounded-lg border px-3 py-2 text-sm hover:bg-gray-50">Unlock whole term</button>
+                <button type="button" onClick={() => requestDelete('group')} disabled={selectedResultIds.length === 0} className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50">Delete selected ({selectedResultIds.length})</button>
+                <button type="button" onClick={() => requestDelete('subject')} className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700 hover:bg-red-50">Delete subject</button>
+                <button type="button" onClick={() => requestDelete('term')} className="rounded-lg border border-red-200 px-3 py-2 text-sm text-red-700 hover:bg-red-50">Delete whole term</button>
               </div>
             )}
 
@@ -443,6 +498,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
                 <table className="min-w-full divide-y divide-gray-200 text-sm">
                   <thead className="bg-gray-50">
                     <tr>
+                      <th className="px-4 py-3 text-left"><input type="checkbox" aria-label="Select all student results" checked={submissionRows.length > 0 && submissionRows.every(row => selectedResultIds.includes(row.resultId ?? row.id))} onChange={(e) => setSelectedResultIds(e.target.checked ? submissionRows.map(row => row.resultId ?? row.id) : [])} /></th>
                       <th className="px-4 py-3 text-left font-medium text-gray-700">Student</th>
                       <th className="px-4 py-3 text-left font-medium text-gray-700">UIN</th>
                       <th className="px-4 py-3 text-center font-medium text-gray-700">CA1</th>
@@ -458,6 +514,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
                   <tbody className="divide-y divide-gray-200 bg-white">
                     {submissionRows.map((row) => (
                       <tr key={row.id}>
+                        <td className="px-4 py-3"><input type="checkbox" aria-label={`Select ${row.studentName}'s result`} checked={selectedResultIds.includes(row.resultId ?? row.id)} onChange={(e) => { const id = row.resultId ?? row.id; setSelectedResultIds(current => e.target.checked ? [...current, id] : current.filter(item => item !== id)); }} /></td>
                         <td className="px-4 py-3">
                           <div className="font-medium text-gray-900">{row.studentName}</div>
                           {/* <div className="text-xs text-gray-500">{row.className || 'No class'}</div> */}
@@ -479,6 +536,7 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
+                          <button type="button" onClick={() => requestDelete('result', row)} className="mr-2 rounded-md border border-red-200 px-3 py-1.5 text-red-700 hover:bg-red-50">Delete</button>
                           {getStatusLabel(row.status) === 'Approved' ? (
                             <button type="button" onClick={() => unlockResults('result', row)} className="rounded-md border px-3 py-1.5 hover:bg-gray-50">Unlock</button>
                           ) : isRejectedStatus(row.status) ? (
@@ -502,6 +560,32 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
           </div>
         </div>
       </div>
+
+      <Modal isOpen={!!deleteTarget} onClose={closeDeleteModal} title="Delete results" size="md" closeOnOverlayClick={!isDeleting}>
+        {deleteTarget && (
+          <div className="space-y-4">
+            <p className="text-sm text-gray-700">Delete <span className="font-semibold text-gray-900">{deleteTarget.label}</span> for {({ 1: '1st term', 2: '2nd term', 3: '3rd term' } as Record<number, string>)[deleteTarget.submission.term] ?? `term ${deleteTarget.submission.term}`}, {deleteTarget.submission.session}?</p>
+            <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">This deletes results regardless of approval status. Deleted results will no longer appear on report cards.</p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button type="button" onClick={closeDeleteModal} disabled={isDeleting} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">Cancel</button>
+              <button type="button" onClick={confirmDelete} disabled={isDeleting} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60">{isDeleting ? 'Deleting...' : 'Delete results'}</button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal isOpen={!!unlockTarget} onClose={closeUnlockModal} title="Unlock results" size="md" closeOnOverlayClick={!isUnlocking}>
+        {unlockTarget && (
+          <div className="space-y-4">
+            <p className="text-sm text-gray-700">Unlock <span className="font-semibold text-gray-900">{unlockTarget.label}</span> for {({ 1: '1st term', 2: '2nd term', 3: '3rd term' } as Record<number, string>)[unlockTarget.submission.term] ?? `term ${unlockTarget.submission.term}`}, {unlockTarget.submission.session}?</p>
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Only approved results will be unlocked. They will be unavailable on report cards until they are approved again.</p>
+            <div className="flex justify-end gap-3 pt-2">
+              <button type="button" onClick={closeUnlockModal} disabled={isUnlocking} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">Cancel</button>
+              <button type="button" onClick={confirmUnlock} disabled={isUnlocking} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-60">{isUnlocking ? 'Unlocking...' : 'Unlock results'}</button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {isRejectModalOpen && rejectTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
