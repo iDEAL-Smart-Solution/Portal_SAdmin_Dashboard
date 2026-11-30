@@ -9,6 +9,8 @@ const ACCESS_DENIED_MESSAGE = 'Access denied. Only School Admin accounts can acc
 interface AuthStore extends AuthState {
   // Actions
   login: (credentials: { UIN: string; password: string }) => Promise<LoginResponse>;
+  forgotPassword: (email: string, schoolDomain: string) => Promise<void>;
+  resetPassword: (token: string, newPassword: string, schoolDomain: string) => Promise<void>;
   logout: () => void;
   clearError: () => void;
   isAdmin: () => boolean;
@@ -79,6 +81,9 @@ const initializeAuth = () => {
 export const useAuthStore = create<AuthStore>((set, get) => ({
   // Initial state from sessionStorage
   ...initializeAuth(),
+
+  forgotPassword: async (email, schoolDomain) => { await axiosInstance.post('/Auth/forgot-password', { email, schoolDomain, portal: 'admin' }); },
+  resetPassword: async (token, newPassword, schoolDomain) => { await axiosInstance.post('/Auth/reset-password', { token, newPassword, schoolDomain, portal: 'admin' }); },
 
   // Actions
   login: async (credentials: { UIN: string; password: string }) => {

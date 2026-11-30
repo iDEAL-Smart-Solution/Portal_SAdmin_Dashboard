@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/auth-store';
 import { LoginFormData } from '../../types/auth';
 import { showError } from '../../lib/notifications';
@@ -29,6 +30,7 @@ interface LoginPageProps {
 }
 
 const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
+  const navigate = useNavigate();
   const { login, isLoading, error, clearError } = useAuthStore();
   const [uin, setUin] = useState('');
   const [password, setPassword] = useState('');
@@ -193,7 +195,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 </div>
 
                 <div className="flex justify-end">
-                  <button type="button" className="text-sm font-medium text-primary-600 transition hover:text-primary-700">
+                  <button type="button" onClick={() => navigate('/auth/forgot-password')} className="text-sm font-medium text-primary-600 transition hover:text-primary-700">
                     Forgot password?
                   </button>
                 </div>

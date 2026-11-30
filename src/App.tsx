@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
-import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from './stores/auth-store'
 import LoginPage from './pages/auth/LoginPage'
+import PasswordRecoveryPage from './pages/auth/PasswordRecoveryPage'
 import Layout from './components/layout/Layout'
 import RouteProtection from './components/auth/RouteProtection'
 import StaffManagement from './pages/staff/StaffManagement'
@@ -31,6 +32,7 @@ const isSchoolAdminRole = (role?: string) => role?.trim().toLowerCase() === 'adm
 function AppContent() {
   const { isAuthenticated, user, schoolInfo, isAdmin, error } = useAuthStore()
   const navigate = useNavigate()
+  const location = useLocation()
 
   useEffect(() => {
     if (!schoolInfo?.name && !schoolInfo?.logo) return
@@ -59,6 +61,9 @@ function AppContent() {
       useAuthStore.getState().logout();
     }
   }, [isAuthenticated, user, isAdmin]);
+
+  if (location.pathname === '/auth/forgot-password') return <PasswordRecoveryPage />
+  if (location.pathname === '/auth/reset-password') return <PasswordRecoveryPage reset />
 
   if (!isAuthenticated || (error && error.includes('Access denied'))) {
     return <LoginPage onLoginSuccess={() => navigate('/academic')} />
