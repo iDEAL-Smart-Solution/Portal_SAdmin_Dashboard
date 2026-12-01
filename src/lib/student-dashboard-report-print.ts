@@ -96,6 +96,8 @@ export function mapReportForStudentPrint(report: any, student: GetManyStudentRes
       secondCA: valueOf(subject, 'secondCA', 'SecondCA') ?? valueOf(subject, 'second_CA_Score', 'Second_CA_Score') ?? 0,
       thirdCA: valueOf(subject, 'thirdCA', 'ThirdCA') ?? valueOf(subject, 'third_CA_Score', 'Third_CA_Score') ?? 0,
       exam: valueOf(subject, 'exam', 'Exam') ?? valueOf(subject, 'exam_Score', 'Exam_Score') ?? 0,
+      caContribution: valueOf(subject, 'caContribution', 'CaContribution'),
+      examContribution: valueOf(subject, 'examContribution', 'ExamContribution'),
       totalScore: valueOf(subject, 'totalScore', 'TotalScore') ?? 0,
       grade: valueOf(subject, 'grade', 'Grade') || '',
       remark: valueOf(subject, 'remark', 'Remark') || '',
@@ -132,12 +134,13 @@ function buildReportPage(data: any, kind: ReportKind, selectedTerm: number) {
     if (kind === 'cumulative') {
       return `<tr><td class="subj">${escapeHtml(subject.subjectName.toUpperCase())}</td><td class="c">${escapeHtml(subject.firstTermTotal || '—')}</td><td class="c">${escapeHtml(subject.secondTermTotal || '—')}</td><td class="c">${escapeHtml(subject.thirdTermTotal || '—')}</td><td class="c b">${Number(subject.averageScore || 0).toFixed(1)}</td><td class="c b">${escapeHtml(subject.grade)}</td><td class="c">${escapeHtml(subject.remark)}</td></tr>`;
     }
-    const caTotal = Number(subject.firstCA || 0) + Number(subject.secondCA || 0) + Number(subject.thirdCA || 0);
-    return `<tr><td class="subj">${escapeHtml(subject.subjectName.toUpperCase())}</td><td class="c">100</td><td class="c">${caTotal}</td><td class="c">${escapeHtml(subject.exam)}</td><td class="c b">${escapeHtml(subject.totalScore)}</td><td class="c b">${escapeHtml(subject.grade)}</td><td class="c">${escapeHtml(subject.remark)}</td></tr>`;
+    const caTotal = Number(subject.caContribution ?? (Number(subject.firstCA || 0) + Number(subject.secondCA || 0) + Number(subject.thirdCA || 0)));
+    const exam = Number(subject.examContribution ?? subject.exam);
+    return `<tr><td class="subj">${escapeHtml(subject.subjectName.toUpperCase())}</td><td class="c">100</td><td class="c">${Number(caTotal.toFixed(2))}</td><td class="c">${Number(exam.toFixed(2))}</td><td class="c b">${escapeHtml(subject.totalScore)}</td><td class="c b">${escapeHtml(subject.grade)}</td><td class="c">${escapeHtml(subject.remark)}</td></tr>`;
   }).join('');
-  const headers = kind === 'midterm' ? ['SUBJECTS', '1st CA', '2nd CA', '3rd CA', 'CA Total']
+  const headers = kind === 'midterm' ? ['SUBJECTS', '1st CA', '2nd CA', '3rd CA', 'CA contribution']
     : kind === 'cumulative' ? ['SUBJECTS', '1st Term Total', '2nd Term Total', '3rd Term Total', 'Average', 'Grade', 'Remarks']
-      : ['SUBJECTS', 'Marks Obtainable', 'Continuous Assessment', 'Exam Score', `${termLabel} Score (%)`, 'Grade', 'Remarks'];
+      : ['SUBJECTS', 'Marks Obtainable', 'CA Contribution', 'Exam Contribution', `${termLabel} Score (%)`, 'Grade', 'Remarks'];
   const gradingRows = GRADING_TABLE.map(([grade, range, remark]) => `<tr><td style="font-weight:600">${grade} = ${range}</td><td>${remark}</td></tr>`).join('');
   const effectivenessRows = EFFECTIVENESS_ITEMS.map((item) => `<tr><td>${item}</td>${[5, 4, 3, 2, 1].map(() => '<td class="c"><div class="bx"></div></td>').join('')}</tr>`).join('');
   const studentInfo = kind === 'cumulative'

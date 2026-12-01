@@ -94,7 +94,15 @@ export const useResultApprovalStore = create<ResultApprovalStore>((set, get) => 
           session: rawData.session || session,
           submittedBy: rawData.submittedBy || rawData.submittedByTeacherName || 'Subject Teacher',
           submittedAt: rawData.submittedAt || rawData.submissionDate || '',
-          results: Array.isArray(rawData.results) ? rawData.results : [],
+          results: Array.isArray(rawData.results) ? rawData.results.map((result: any) => ({
+            ...result,
+            studentFullName: result.studentFullName ?? result.studentName ?? '',
+            first_CA_Score: result.first_CA_Score ?? result.firstCA ?? 0,
+            second_CA_Score: result.second_CA_Score ?? result.secondCA ?? 0,
+            third_CA_Score: result.third_CA_Score ?? result.thirdCA ?? 0,
+            exam_Score: result.exam_Score ?? result.exam ?? 0,
+            total_Score: result.total_Score ?? result.totalScore ?? 0,
+          })) : [],
         };
         set({ activeSubmission: detail, isDetailLoading: false });
         return detail;

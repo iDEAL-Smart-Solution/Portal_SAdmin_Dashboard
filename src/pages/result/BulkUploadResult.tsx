@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useResultStore, CreateResultRequest } from '../../stores/result-store';
 import { useClassStore } from '../../stores/class-store';
 import { showError, showSuccess, showWarning } from '../../lib/notifications';
+import { useScoreShare } from '../../hooks/useScoreShare';
+import { calculateScores, emptyScores, maximaPayload } from '../../lib/result-scores';
 
 interface BulkUploadResultProps {
   onBack: () => void;
@@ -9,6 +11,7 @@ interface BulkUploadResultProps {
 }
 
 const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }) => {
+  const { scoreShare, error: scoreShareError } = useScoreShare();
   const {
     studentsForResult,
     subjects,
@@ -36,6 +39,8 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
   const [overwriteExisting, setOverwriteExisting] = useState(false);
   const [templateDownloading, setTemplateDownloading] = useState(false);
   const [importSummary, setImportSummary] = useState<{ totalRows: number; successCount: number; failCount: number; errors: Array<{ rowNumber: number; studentUin: string; error: string }> } | null>(null);
+  const [maximums, setMaximums] = useState(emptyScores);
+  const [touchedStudents, setTouchedStudents] = useState<Set<string>>(new Set());
 
   // Bulk scores state
   const [bulkScores, setBulkScores] = useState<Record<string, {
@@ -83,6 +88,7 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
   };
 
   const updateScore = (studentId: string, field: 'firstCA' | 'secondCA' | 'thirdCA' | 'exam', value: number) => {
+    setTouchedStudents(previous => new Set(previous).add(studentId));
     setBulkScores(prev => ({
       ...prev,
       [studentId]: {
@@ -93,7 +99,7 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
   };
 
   const calculateTotal = (scores: { firstCA: number; secondCA: number; thirdCA: number; exam: number }) => {
-    return scores.firstCA + scores.secondCA + scores.thirdCA + scores.exam;
+    return calculateScores({ ...maximums, ...scores }, scoreShare);
   };
 
   const getGrade = (score: number) => {
@@ -119,14 +125,19 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
       return;
     }
 
-    // Filter students with scores > 0
+    // A deliberately entered zero is a valid score.
     const studentsToUpload = studentsForResult.filter(student => {
       const scores = bulkScores[student.id];
-      return scores && (scores.firstCA > 0 || scores.secondCA > 0 || scores.thirdCA > 0 || scores.exam > 0);
+      return scores && touchedStudents.has(student.id);
     });
 
     if (studentsToUpload.length === 0) {
       showError('No scores to upload. Please enter scores for at least one student.');
+      return;
+    }
+    const invalidStudent = studentsToUpload.find(student => !calculateTotal(bulkScores[student.id]));
+    if (invalidStudent) {
+      showError(`Check scores and assessment maxima for ${invalidStudent.fullName}.`);
       return;
     }
 
@@ -147,6 +158,7 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
         second_CA_Score: scores.secondCA,
         third_CA_Score: scores.thirdCA,
         exam_Score: scores.exam,
+        ...maximaPayload(maximums),
         term: selectedTerm,
         session: currentSession.name,
       };
@@ -166,6 +178,7 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
     if (successCount > 0) {
       showSuccess(`Successfully uploaded ${successCount} results${failCount > 0 ? `, ${failCount} failed` : ''}`);
       setBulkScores({});
+      setTouchedStudents(new Set());
       
       setTimeout(() => {
         onSuccess();
@@ -176,6 +189,7 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
   };
 
   const clearAllScores = () => {
+    setTouchedStudents(new Set());
     const clearedScores: Record<string, { firstCA: number; secondCA: number; thirdCA: number; exam: number }> = {};
     studentsForResult.forEach(student => {
       clearedScores[student.id] = { firstCA: 0, secondCA: 0, thirdCA: 0, exam: 0 };
@@ -249,6 +263,9 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
           Back to Results
         </button>
         <h1 className="text-2xl font-bold text-gray-900">Bulk Upload Results</h1>
+        <p className="mt-1 text-sm text-gray-600" role={scoreShareError ? 'alert' : undefined}>
+          {scoreShareError || (scoreShare ? `School score settings: CA ${scoreShare.caShare}, exam ${scoreShare.examShare}.` : 'Loading school score settings...')}
+        </p>
         <p className="text-sm text-gray-500 mt-1">
           Enter results for multiple students at once
         </p>
@@ -258,7 +275,7 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Import Results from Excel</h2>
-            <p className="mt-1 text-sm text-gray-600">Use the template with StudentUIN, FirstCA, SecondCA, ThirdCA and Exam columns. CA scores are out of 10 and Exam is out of 70.</p>
+            <p className="mt-1 text-sm text-gray-600">Use the latest template to enter each raw score and its maximum. Leave unused tests at zero.</p>
           </div>
           <button type="button" onClick={handleDownloadTemplate} disabled={templateDownloading} className="shrink-0 rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50">
             {templateDownloading ? 'Downloading...' : 'Download Excel Template'}
@@ -415,6 +432,15 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
               </button>
             </div>
 
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+              {([
+                ['1st test maximum', 'firstMaximum'], ['2nd test maximum', 'secondMaximum'],
+                ['3rd test maximum', 'thirdMaximum'], ['Exam maximum', 'examMaximum'],
+              ] as const).map(([label, key]) => <label key={key} className="text-sm text-gray-700">{label}
+                <input type="number" min="0" step="any" value={maximums[key]} onChange={e => setMaximums({ ...maximums, [key]: Number(e.target.value) })} className="mt-1 w-full rounded border p-2" />
+              </label>)}
+            </div>
+            <p className="mb-3 text-sm text-gray-600">These maxima apply to every student in this upload. Leave unused tests at 0.</p>
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
@@ -426,16 +452,22 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
                       Name
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      1st CA (10)
+                      1st test
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      2nd CA (10)
+                      2nd test
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      3rd CA (10)
+                      3rd test
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Exam (70)
+                      Exam
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Test contribution
+                    </th>
+                    <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Exam contribution
                     </th>
                     <th className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Total
@@ -448,8 +480,9 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
                 <tbody className="bg-white divide-y divide-gray-200">
                   {studentsForResult.map(student => {
                     const scores = bulkScores[student.id] || { firstCA: 0, secondCA: 0, thirdCA: 0, exam: 0 };
-                    const total = calculateTotal(scores);
-                    const grade = getGrade(total);
+                    const calculation = calculateTotal(scores);
+                    const total = calculation?.total;
+                    const grade = total == null ? '—' : getGrade(total);
 
                     return (
                       <tr key={student.id} className="hover:bg-gray-50">
@@ -463,9 +496,9 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
                           <input
                             type="number"
                             min="0"
-                            max="10"
+                            step="any"
                             value={scores.firstCA}
-                            onChange={(e) => updateScore(student.id, 'firstCA', Math.min(10, Number(e.target.value)))}
+                            onChange={(e) => updateScore(student.id, 'firstCA', Number(e.target.value))}
                             className="w-16 px-2 py-1 text-center border border-gray-300 rounded focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                           />
                         </td>
@@ -473,9 +506,9 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
                           <input
                             type="number"
                             min="0"
-                            max="10"
+                            step="any"
                             value={scores.secondCA}
-                            onChange={(e) => updateScore(student.id, 'secondCA', Math.min(10, Number(e.target.value)))}
+                            onChange={(e) => updateScore(student.id, 'secondCA', Number(e.target.value))}
                             className="w-16 px-2 py-1 text-center border border-gray-300 rounded focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                           />
                         </td>
@@ -483,9 +516,9 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
                           <input
                             type="number"
                             min="0"
-                            max="10"
+                            step="any"
                             value={scores.thirdCA}
-                            onChange={(e) => updateScore(student.id, 'thirdCA', Math.min(10, Number(e.target.value)))}
+                            onChange={(e) => updateScore(student.id, 'thirdCA', Number(e.target.value))}
                             className="w-16 px-2 py-1 text-center border border-gray-300 rounded focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                           />
                         </td>
@@ -493,14 +526,16 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
                           <input
                             type="number"
                             min="0"
-                            max="70"
+                            step="any"
                             value={scores.exam}
-                            onChange={(e) => updateScore(student.id, 'exam', Math.min(70, Number(e.target.value)))}
+                            onChange={(e) => updateScore(student.id, 'exam', Number(e.target.value))}
                             className="w-16 px-2 py-1 text-center border border-gray-300 rounded focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
                           />
                         </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-center">{calculation?.ca.toFixed(2) ?? '—'} / {scoreShare?.caShare ?? '—'}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-center">{calculation?.exam.toFixed(2) ?? '—'} / {scoreShare?.examShare ?? '—'}</td>
                         <td className="px-4 py-3 whitespace-nowrap text-center">
-                          <span className="text-sm font-semibold text-gray-900">{total}</span>
+                          <span className="text-sm font-semibold text-gray-900">{total ?? '—'}</span>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-center">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${

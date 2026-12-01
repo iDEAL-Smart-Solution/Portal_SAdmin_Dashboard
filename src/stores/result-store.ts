@@ -13,6 +13,10 @@ export interface ResultResponse {
   third_CA_Score: number;
   exam_Score: number;
   total_Score: number;
+  first_CA_Maximum?: number | null;
+  second_CA_Maximum?: number | null;
+  third_CA_Maximum?: number | null;
+  exam_Maximum?: number | null;
   term: number;
   session: string;
 }
@@ -34,6 +38,10 @@ const normalizeResultRecord = (item: any): ResultResponse => {
     second_CA_Score: secondCa,
     third_CA_Score: thirdCa,
     exam_Score: examScore,
+    first_CA_Maximum: item.first_CA_Maximum ?? null,
+    second_CA_Maximum: item.second_CA_Maximum ?? null,
+    third_CA_Maximum: item.third_CA_Maximum ?? null,
+    exam_Maximum: item.exam_Maximum ?? null,
     total_Score: totalScore,
     term: Number(item.term ?? 0),
     session: item.session ?? item.academicSession ?? '',
@@ -48,6 +56,10 @@ export interface CreateResultRequest {
   second_CA_Score: number;
   third_CA_Score: number;
   exam_Score: number;
+  first_CA_Maximum: number;
+  second_CA_Maximum: number;
+  third_CA_Maximum: number;
+  exam_Maximum: number;
   term: number;
   session: string;
 }
@@ -58,6 +70,10 @@ export interface UpdateResultRequest {
   second_CA_Score: number;
   third_CA_Score: number;
   exam_Score: number;
+  first_CA_Maximum: number;
+  second_CA_Maximum: number;
+  third_CA_Maximum: number;
+  exam_Maximum: number;
 }
 
 export interface StudentForResult {

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useResultStore, CreateResultRequest } from '../../stores/result-store';
 import { useClassStore } from '../../stores/class-store';
 import { showError, showSuccess } from '../../lib/notifications';
+import { useScoreShare } from '../../hooks/useScoreShare';
+import { calculateScores, emptyScores, maximaPayload } from '../../lib/result-scores';
 
 interface UploadResultProps {
   onBack: () => void;
@@ -9,6 +11,7 @@ interface UploadResultProps {
 }
 
 const UploadResult: React.FC<UploadResultProps> = ({ onBack, onSuccess }) => {
+  const { scoreShare, error: scoreShareError } = useScoreShare();
   const {
     studentsForResult,
     subjects,
@@ -36,12 +39,7 @@ const UploadResult: React.FC<UploadResultProps> = ({ onBack, onSuccess }) => {
   const [selectedStudent, setSelectedStudent] = useState<string | null>(null);
   const [selectedTerm, setSelectedTerm] = useState<number>(1);
 
-  const [scores, setScores] = useState({
-    firstCA: 0,
-    secondCA: 0,
-    thirdCA: 0,
-    exam: 0,
-  });
+  const [scores, setScores] = useState(emptyScores);
 
   useEffect(() => {
     fetchClassList();
@@ -114,6 +112,10 @@ const UploadResult: React.FC<UploadResultProps> = ({ onBack, onSuccess }) => {
       showError('Current academic session is not available. Please refresh and try again.');
       return;
     }
+    if (!calculateScores(scores, scoreShare)) {
+      showError('Enter valid scores and maxima. At least one test and an exam maximum are required when their weights are greater than zero.');
+      return;
+    }
 
     const student = studentsForResult.find(s => s.id === selectedStudent);
     const subject = subjects.find(s => s.id === selectedSubject);
@@ -131,6 +133,7 @@ const UploadResult: React.FC<UploadResultProps> = ({ onBack, onSuccess }) => {
       second_CA_Score: scores.secondCA,
       third_CA_Score: scores.thirdCA,
       exam_Score: scores.exam,
+      ...maximaPayload(scores),
       term: selectedTerm,
       session: currentSession.name,
     };
@@ -138,7 +141,7 @@ const UploadResult: React.FC<UploadResultProps> = ({ onBack, onSuccess }) => {
     try {
       await createResult(data);
       showSuccess('Result uploaded successfully!');
-      setScores({ firstCA: 0, secondCA: 0, thirdCA: 0, exam: 0 });
+      setScores(emptyScores());
       setSelectedStudent(null);
       
       setTimeout(() => {
@@ -149,7 +152,7 @@ const UploadResult: React.FC<UploadResultProps> = ({ onBack, onSuccess }) => {
     }
   };
 
-  const totalScore = scores.firstCA + scores.secondCA + scores.thirdCA + scores.exam;
+  const totals = calculateScores(scores, scoreShare);
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
@@ -378,62 +381,29 @@ const UploadResult: React.FC<UploadResultProps> = ({ onBack, onSuccess }) => {
         {/* Score Entry */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
           <h2 className="text-lg font-medium text-gray-900 mb-4">Scores</h2>
+          <p className="mb-4 text-sm text-gray-600" role={scoreShareError ? 'alert' : undefined}>
+            {scoreShareError || (scoreShare ? `School score settings: CA ${scoreShare.caShare}, exam ${scoreShare.examShare}.` : 'Loading school score settings...')}
+          </p>
           
+          <p className="mb-3 text-sm text-gray-600">Enter each raw score and its maximum. Leave unused tests at 0 / 0.</p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">1st CA (Max 10)</label>
-              <input
-                type="number"
-                min="0"
-                max="10"
-                value={scores.firstCA}
-                onChange={(e) => setScores({ ...scores, firstCA: Math.min(10, Number(e.target.value)) })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">2nd CA (Max 10)</label>
-              <input
-                type="number"
-                min="0"
-                max="10"
-                value={scores.secondCA}
-                onChange={(e) => setScores({ ...scores, secondCA: Math.min(10, Number(e.target.value)) })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">3rd CA (Max 10)</label>
-              <input
-                type="number"
-                min="0"
-                max="10"
-                value={scores.thirdCA}
-                onChange={(e) => setScores({ ...scores, thirdCA: Math.min(10, Number(e.target.value)) })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center"
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Exam (Max 70)</label>
-              <input
-                type="number"
-                min="0"
-                max="70"
-                value={scores.exam}
-                onChange={(e) => setScores({ ...scores, exam: Math.min(70, Number(e.target.value)) })}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-center"
-              />
-            </div>
+            {([
+              ['1st test', 'firstCA', 'firstMaximum'], ['2nd test', 'secondCA', 'secondMaximum'],
+              ['3rd test', 'thirdCA', 'thirdMaximum'], ['Exam', 'exam', 'examMaximum'],
+            ] as const).map(([label, scoreKey, maxKey]) => <div key={scoreKey}>
+              <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor={scoreKey}>{label} score</label>
+              <input id={scoreKey} type="number" min="0" step="any" value={scores[scoreKey]} onChange={e => setScores({ ...scores, [scoreKey]: Number(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" />
+              <label className="block text-sm font-medium text-gray-700 mt-2 mb-1" htmlFor={maxKey}>{label} maximum</label>
+              <input id={maxKey} type="number" min="0" step="any" value={scores[maxKey]} onChange={e => setScores({ ...scores, [maxKey]: Number(e.target.value) })} className="w-full px-3 py-2 border rounded-lg" />
+            </div>)}
           </div>
 
           <div className="mt-4 p-4 bg-primary-50 rounded-lg">
             <div className="flex justify-between items-center">
               <span className="text-sm font-medium text-gray-700">Total Score</span>
-              <span className="text-2xl font-bold text-primary-600">{totalScore}</span>
+              <span className="text-2xl font-bold text-primary-600">{totals?.total ?? '—'} / 100</span>
             </div>
+            <p className="text-sm text-gray-600 mt-2">Tests: {totals?.ca.toFixed(2) ?? '—'} / {scoreShare?.caShare ?? '—'} · Exam: {totals?.exam.toFixed(2) ?? '—'} / {scoreShare?.examShare ?? '—'}</p>
           </div>
         </div>
 

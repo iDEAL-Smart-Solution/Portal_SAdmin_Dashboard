@@ -214,7 +214,7 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
                       <th className="px-3 py-3 text-center text-xs font-semibold text-text-tertiary uppercase">CA 1 (10)</th>
                       <th className="px-3 py-3 text-center text-xs font-semibold text-text-tertiary uppercase">CA 2 (10)</th>
                       <th className="px-3 py-3 text-center text-xs font-semibold text-text-tertiary uppercase">CA 3 (10)</th>
-                      <th className="px-3 py-3 text-center text-xs font-semibold text-text-tertiary uppercase">Exam (70)</th>
+                      <th className="px-3 py-3 text-center text-xs font-semibold text-text-tertiary uppercase">Exam score</th>
                       <th className="px-3 py-3 text-center text-xs font-semibold text-text-tertiary uppercase">Total (100)</th>
                       <th className="px-3 py-3 text-center text-xs font-semibold text-text-tertiary uppercase">Grade</th>
                       <th className="px-3 py-3 text-center text-xs font-semibold text-text-tertiary uppercase">Status</th>
@@ -244,16 +244,16 @@ export const SubmissionReviewModal: React.FC<SubmissionReviewModalProps> = ({
                               {item.studentUin}
                             </td>
                             <td className="px-3 py-3 whitespace-nowrap text-center text-text-secondary">
-                              {item.first_CA_Score}
+                              {item.first_CA_Score}{item.firstMaximum != null ? ` / ${item.firstMaximum}` : ''}
                             </td>
                             <td className="px-3 py-3 whitespace-nowrap text-center text-text-secondary">
-                              {item.second_CA_Score}
+                              {item.second_CA_Score}{item.secondMaximum != null ? ` / ${item.secondMaximum}` : ''}
                             </td>
                             <td className="px-3 py-3 whitespace-nowrap text-center text-text-secondary">
-                              {item.third_CA_Score}
+                              {item.third_CA_Score}{item.thirdMaximum != null ? ` / ${item.thirdMaximum}` : ''}
                             </td>
                             <td className="px-3 py-3 whitespace-nowrap text-center text-text-secondary">
-                              {item.exam_Score}
+                              {item.exam_Score}{item.examMaximum != null ? ` / ${item.examMaximum}` : ''}
                             </td>
                             <td className="px-3 py-3 whitespace-nowrap text-center font-semibold text-text-primary">
                               {item.total_Score}

@@ -289,16 +289,16 @@
                         <span className="text-sm font-medium text-gray-900">{result.subjectCode}</span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <span className="text-sm text-gray-600">{firstCa}</span>
+                        <span className="text-sm text-gray-600">{firstCa}{result.first_CA_Maximum != null ? ` / ${result.first_CA_Maximum}` : ''}</span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <span className="text-sm text-gray-600">{secondCa}</span>
+                        <span className="text-sm text-gray-600">{secondCa}{result.second_CA_Maximum != null ? ` / ${result.second_CA_Maximum}` : ''}</span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <span className="text-sm text-gray-600">{thirdCa}</span>
+                        <span className="text-sm text-gray-600">{thirdCa}{result.third_CA_Maximum != null ? ` / ${result.third_CA_Maximum}` : ''}</span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
-                        <span className="text-sm text-gray-600">{examScore}</span>
+                        <span className="text-sm text-gray-600">{examScore}{result.exam_Maximum != null ? ` / ${result.exam_Maximum}` : ''}</span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-center">
                         <span className="text-sm font-semibold text-gray-900">{total}</span>

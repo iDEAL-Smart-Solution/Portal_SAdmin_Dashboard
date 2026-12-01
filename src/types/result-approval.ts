@@ -25,6 +25,10 @@ export interface StudentResultItemDto {
   second_CA_Score: number;
   third_CA_Score: number;
   exam_Score: number;
+  firstMaximum?: number | null;
+  secondMaximum?: number | null;
+  thirdMaximum?: number | null;
+  examMaximum?: number | null;
   total_Score: number;
   grade: string;
   status: 'Pending' | 'Approved' | 'Rejected' | string;

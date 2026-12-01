@@ -30,6 +30,7 @@ interface SubmissionDetailRow {
   second_CA_Score: number;
   third_CA_Score: number;
   exam_Score: number;
+  firstMaximum?: number | null; secondMaximum?: number | null; thirdMaximum?: number | null; examMaximum?: number | null;
   total_Score: number;
   grade: string;
   status?: string;
@@ -57,6 +58,7 @@ const normalizeSubmissionRows = (rows: any[]): SubmissionDetailRow[] =>
       second_CA_Score: secondCA,
       third_CA_Score: thirdCA,
       exam_Score: exam,
+      firstMaximum: row.firstMaximum, secondMaximum: row.secondMaximum, thirdMaximum: row.thirdMaximum, examMaximum: row.examMaximum,
       total_Score: total,
       grade: row.grade ?? 'N/A',
       status: row.status ?? 'PendingApproval',
@@ -520,10 +522,10 @@ const ResultApproval: React.FC<ResultApprovalProps> = ({ onBack }) => {
                           {/* <div className="text-xs text-gray-500">{row.className || 'No class'}</div> */}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-gray-700">{row.studentUin}</td>
-                        <td className="px-4 py-3 text-center text-gray-700">{row.first_CA_Score}</td>
-                        <td className="px-4 py-3 text-center text-gray-700">{row.second_CA_Score}</td>
-                        <td className="px-4 py-3 text-center text-gray-700">{row.third_CA_Score}</td>
-                        <td className="px-4 py-3 text-center text-gray-700">{row.exam_Score}</td>
+                        <td className="px-4 py-3 text-center text-gray-700">{row.first_CA_Score}{row.firstMaximum != null ? ` / ${row.firstMaximum}` : ''}</td>
+                        <td className="px-4 py-3 text-center text-gray-700">{row.second_CA_Score}{row.secondMaximum != null ? ` / ${row.secondMaximum}` : ''}</td>
+                        <td className="px-4 py-3 text-center text-gray-700">{row.third_CA_Score}{row.thirdMaximum != null ? ` / ${row.thirdMaximum}` : ''}</td>
+                        <td className="px-4 py-3 text-center text-gray-700">{row.exam_Score}{row.examMaximum != null ? ` / ${row.examMaximum}` : ''}</td>
                         <td className="px-4 py-3 text-center font-semibold text-gray-900">{row.total_Score}</td>
                         <td className="px-4 py-3 text-center">
                           <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">

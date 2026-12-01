@@ -69,7 +69,7 @@ export default function SystemConfigManagement() {
         <p className="mt-1 text-sm text-blue-800">
           To set your school’s Continuous Assessment (CA) and exam weighting, use the exact configuration key <code className="rounded bg-white px-1.5 py-0.5 font-mono">ScoreShare</code>.
           Enter the CA share first and the exam share second, separated by a comma (for example, <code className="rounded bg-white px-1.5 py-0.5 font-mono">30,70</code>).
-          The two values must add up to 100. The CA share is split equally across the three CA scores, and the exam share sets the exam’s maximum contribution to the result total.
+          The two values must add up to 100. Each test and the exam are entered as a raw score and maximum. The combined test percentage and exam percentage are converted to their configured shares.
         </p>
       </div>
 
