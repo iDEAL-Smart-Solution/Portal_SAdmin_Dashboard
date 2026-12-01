@@ -117,7 +117,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         <section 
           className="relative hidden flex-col justify-end overflow-y-auto rounded-2xl text-slate-800 lg:flex"
           style={{
-            backgroundImage: schoolBrand?.schoolLogoFilePath ? `url(${resolveMediaUrl(schoolBrand.schoolLogoFilePath)})` : undefined,
+            backgroundImage: schoolBrand?.schoolLogoFilePath ? `url(${JSON.stringify(resolveMediaUrl(schoolBrand.schoolLogoFilePath))})` : undefined,
             backgroundColor: schoolBrand?.schoolLogoFilePath ? 'transparent' : '#d1d5db',
             backgroundSize: 'cover',
             backgroundPosition: 'center',
