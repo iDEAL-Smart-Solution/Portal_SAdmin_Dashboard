@@ -36,15 +36,7 @@
     return matchesSearch && matchesTerm && matchesSession;
   });
 
-  // Helpers for grade, color, term name
-  function getGrade(total: number): string {
-    if (total >= 70) return 'A';
-    if (total >= 60) return 'B';
-    if (total >= 50) return 'C';
-    if (total >= 45) return 'D';
-    if (total >= 40) return 'E';
-    return 'F';
-  }
+  // Helpers for grade color and term name
   function getGradeColor(grade: string): string {
     switch (grade) {
       case 'A': return 'bg-green-100 text-green-800';
@@ -276,7 +268,7 @@
                   const secondCa = Number(result.second_CA_Score ?? 0);
                   const thirdCa = Number(result.third_CA_Score ?? 0);
                   const examScore = Number(result.exam_Score ?? 0);
-                  const grade = getGrade(total);
+                  const grade = result.grade;
                   return (
                     <tr key={result.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap">

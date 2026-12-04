@@ -4,6 +4,7 @@ import { useClassStore } from '../../stores/class-store';
 import { showError, showSuccess, showWarning } from '../../lib/notifications';
 import { useScoreShare } from '../../hooks/useScoreShare';
 import { calculateScores, emptyScores, maximaPayload } from '../../lib/result-scores';
+import { getGradeByScore } from '../../lib/result-grading';
 
 interface BulkUploadResultProps {
   onBack: () => void;
@@ -100,15 +101,6 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
 
   const calculateTotal = (scores: { firstCA: number; secondCA: number; thirdCA: number; exam: number }) => {
     return calculateScores({ ...maximums, ...scores }, scoreShare);
-  };
-
-  const getGrade = (score: number) => {
-    if (score >= 70) return 'A';
-    if (score >= 60) return 'B';
-    if (score >= 50) return 'C';
-    if (score >= 45) return 'D';
-    if (score >= 40) return 'E';
-    return 'F';
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -482,7 +474,7 @@ const BulkUploadResult: React.FC<BulkUploadResultProps> = ({ onBack, onSuccess }
                     const scores = bulkScores[student.id] || { firstCA: 0, secondCA: 0, thirdCA: 0, exam: 0 };
                     const calculation = calculateTotal(scores);
                     const total = calculation?.total;
-                    const grade = total == null ? '—' : getGrade(total);
+                    const grade = total == null ? '—' : getGradeByScore(total);
 
                     return (
                       <tr key={student.id} className="hover:bg-gray-50">

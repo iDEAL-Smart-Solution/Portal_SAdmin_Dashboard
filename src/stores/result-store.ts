@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import axiosInstance from '../lib/axios';
+import { getGradeByScore } from '../lib/result-grading';
 
 // Types
 export interface ResultResponse {
@@ -13,6 +14,7 @@ export interface ResultResponse {
   third_CA_Score: number;
   exam_Score: number;
   total_Score: number;
+  grade: string;
   first_CA_Maximum?: number | null;
   second_CA_Maximum?: number | null;
   third_CA_Maximum?: number | null;
@@ -43,6 +45,7 @@ const normalizeResultRecord = (item: any): ResultResponse => {
     third_CA_Maximum: item.third_CA_Maximum ?? null,
     exam_Maximum: item.exam_Maximum ?? null,
     total_Score: totalScore,
+    grade: item.grade ?? item.Grade ?? getGradeByScore(totalScore),
     term: Number(item.term ?? 0),
     session: item.session ?? item.academicSession ?? '',
   };
